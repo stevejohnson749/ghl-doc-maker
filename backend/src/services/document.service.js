@@ -42,8 +42,56 @@ class DocumentService {
    * Generate DOCX using the docx library
    */
   async _generateDocx(data, outputPath) {
-    const { coverPage, clientOverview, requirementsUnderstanding, proposedSolution,
-      workflow, timeline, techStack, communicationPlan, pricingEstimate, conclusion } = data;
+    const {
+      coverPage,
+      // Standardized sections (optional)
+      executiveSummary,
+      clientRequirements,
+      solutionDetails,
+      scopeOfWork,
+      deliverables,
+      assumptions,
+      nextSteps,
+      // Legacy sections
+      clientOverview,
+      requirementsUnderstanding,
+      proposedSolution,
+      workflow,
+      timeline,
+      techStack,
+      communicationPlan,
+      pricingEstimate,
+      conclusion,
+    } = data;
+
+    const hasStandardSections = [
+      executiveSummary,
+      clientRequirements,
+      solutionDetails,
+      scopeOfWork,
+      deliverables,
+      assumptions,
+      nextSteps,
+    ].some(v => typeof v === 'string' && v.trim().length > 0);
+
+    const isMeaningfulTimeline = (items) => {
+      if (!Array.isArray(items) || items.length === 0) return false;
+      return items.some(i =>
+        (i && typeof i.phase === 'string' && i.phase.trim() && i.phase.trim().toLowerCase() !== 'phase 1') ||
+        (i && typeof i.duration === 'string' && i.duration.trim() && i.duration.trim().toLowerCase() !== 'tbd') ||
+        (i && typeof i.deliverables === 'string' && i.deliverables.trim() && i.deliverables.trim().toLowerCase() !== 'tbd')
+      );
+    };
+
+    const isMeaningfulPricing = (text) => {
+      if (!text || typeof text !== 'string') return false;
+      const t = text.trim().toLowerCase();
+      if (!t) return false;
+      // Treat placeholders as "no pricing available"
+      if (t.includes('available upon request')) return false;
+      if (t.includes('to be provided')) return false;
+      return true;
+    };
 
     const doc = new Document({
       styles: {
@@ -176,40 +224,60 @@ class DocumentService {
           },
           children: [
             // Table of Contents heading
-            ...this._createSection('Table of Contents', '1. Client Overview\n2. Understanding of Requirements\n3. Proposed Solution\n4. Workflow / Process\n5. Timeline & Milestones\n6. Tech Stack\n7. Communication Plan\n8. Pricing Estimate\n9. Conclusion'),
+            ...this._createSection(
+              'Table of Contents',
+              hasStandardSections
+                ? [
+                  '1. Executive Summary',
+                  '2. Client Requirements',
+                  '3. Solution / Details',
+                  scopeOfWork?.trim() ? '4. Scope of Work' : null,
+                  deliverables?.trim() ? '5. Deliverables' : null,
+                  isMeaningfulTimeline(timeline) ? '6. Timeline' : null,
+                  isMeaningfulPricing(pricingEstimate) ? '7. Pricing' : null,
+                  assumptions?.trim() ? '8. Assumptions' : null,
+                  '9. Conclusion / Next Steps',
+                ].filter(Boolean).join('\n')
+                : '1. Client Overview\n2. Understanding of Requirements\n3. Proposed Solution\n4. Workflow / Process\n5. Timeline & Milestones\n6. Tech Stack\n7. Communication Plan\n8. Pricing Estimate\n9. Conclusion'
+            ),
 
             new Paragraph({ children: [new PageBreak()] }),
 
-            // Section 1: Client Overview
-            ...this._createSection('1. Client Overview', clientOverview),
+            ...(hasStandardSections ? [
+              // Standard Structure
+              ...this._createSection('1. Executive Summary', executiveSummary),
+              ...this._createSection('2. Client Requirements', clientRequirements),
+              ...this._createSection('3. Solution / Details', solutionDetails),
 
-            // Section 2: Understanding of Requirements
-            ...this._createSection('2. Understanding of Requirements', requirementsUnderstanding),
+              ...(scopeOfWork && scopeOfWork.trim() ? this._createSection('4. Scope of Work', scopeOfWork) : []),
+              ...(deliverables && deliverables.trim() ? this._createSection('5. Deliverables', deliverables) : []),
 
-            // Section 3: Proposed Solution
-            ...this._createSection('3. Proposed Solution', proposedSolution),
+              ...(isMeaningfulTimeline(timeline) ? [
+                this._createHeading('6. Timeline'),
+                ...this._createTimelineTable(timeline),
+              ] : []),
 
-            // Section 4: Workflow / Process
-            ...this._createSection('4. Workflow / Process', workflow),
+              ...(isMeaningfulPricing(pricingEstimate) ? this._createSection('7. Pricing', pricingEstimate) : []),
 
-            // Section 5: Timeline & Milestones
-            this._createHeading('5. Timeline & Milestones'),
-            ...this._createTimelineTable(timeline),
+              ...(assumptions && assumptions.trim() ? this._createSection('8. Assumptions', assumptions) : []),
 
-            // Section 6: Tech Stack
-            this._createHeading('6. Tech Stack'),
-            ...this._createTechStackTable(techStack),
-
-            // Section 7: Communication Plan
-            ...this._createSection('7. Communication Plan', communicationPlan),
-
-            // Section 8: Pricing Estimate
-            ...this._createSection('8. Pricing Estimate', pricingEstimate),
-
-            new Paragraph({ children: [new PageBreak()] }),
-
-            // Section 9: Conclusion
-            ...this._createSection('9. Conclusion', conclusion),
+              new Paragraph({ children: [new PageBreak()] }),
+              ...this._createSection('9. Conclusion / Next Steps', [conclusion, nextSteps].filter(Boolean).join('\n\n')),
+            ] : [
+              // Legacy Structure
+              ...this._createSection('1. Client Overview', clientOverview),
+              ...this._createSection('2. Understanding of Requirements', requirementsUnderstanding),
+              ...this._createSection('3. Proposed Solution', proposedSolution),
+              ...this._createSection('4. Workflow / Process', workflow),
+              this._createHeading('5. Timeline & Milestones'),
+              ...this._createTimelineTable(timeline),
+              this._createHeading('6. Tech Stack'),
+              ...this._createTechStackTable(techStack),
+              ...this._createSection('7. Communication Plan', communicationPlan),
+              ...this._createSection('8. Pricing Estimate', pricingEstimate),
+              new Paragraph({ children: [new PageBreak()] }),
+              ...this._createSection('9. Conclusion', conclusion),
+            ]),
           ],
         },
       ],
@@ -385,8 +453,55 @@ class DocumentService {
    * Build HTML template for PDF generation
    */
   _buildHtmlTemplate(data) {
-    const { coverPage, clientOverview, requirementsUnderstanding, proposedSolution,
-      workflow, timeline, techStack, communicationPlan, pricingEstimate, conclusion } = data;
+    const {
+      coverPage,
+      // Standardized sections (optional)
+      executiveSummary,
+      clientRequirements,
+      solutionDetails,
+      scopeOfWork,
+      deliverables,
+      assumptions,
+      nextSteps,
+      // Legacy sections
+      clientOverview,
+      requirementsUnderstanding,
+      proposedSolution,
+      workflow,
+      timeline,
+      techStack,
+      communicationPlan,
+      pricingEstimate,
+      conclusion,
+    } = data;
+
+    const hasStandardSections = [
+      executiveSummary,
+      clientRequirements,
+      solutionDetails,
+      scopeOfWork,
+      deliverables,
+      assumptions,
+      nextSteps,
+    ].some(v => typeof v === 'string' && v.trim().length > 0);
+
+    const isMeaningfulTimeline = (items) => {
+      if (!Array.isArray(items) || items.length === 0) return false;
+      return items.some(i =>
+        (i && typeof i.phase === 'string' && i.phase.trim() && i.phase.trim().toLowerCase() !== 'phase 1') ||
+        (i && typeof i.duration === 'string' && i.duration.trim() && i.duration.trim().toLowerCase() !== 'tbd') ||
+        (i && typeof i.deliverables === 'string' && i.deliverables.trim() && i.deliverables.trim().toLowerCase() !== 'tbd')
+      );
+    };
+
+    const isMeaningfulPricing = (text) => {
+      if (!text || typeof text !== 'string') return false;
+      const t = text.trim().toLowerCase();
+      if (!t) return false;
+      if (t.includes('available upon request')) return false;
+      if (t.includes('to be provided')) return false;
+      return true;
+    };
 
     const timelineRows = Array.isArray(timeline)
       ? timeline.map((t, i) => `
@@ -520,41 +635,84 @@ class DocumentService {
     <div class="meta">Prepared by: <strong>${coverPage?.preparedBy || 'Our Team'}</strong></div>
     <div class="confidential">CONFIDENTIAL</div>
   </div>
+  ${hasStandardSections ? `
+    <h1>1. Executive Summary</h1>
+    ${formatContent(executiveSummary)}
 
-  <h1>1. Client Overview</h1>
-  ${formatContent(clientOverview)}
+    <h1>2. Client Requirements</h1>
+    ${formatContent(clientRequirements)}
 
-  <h1>2. Understanding of Requirements</h1>
-  ${formatContent(requirementsUnderstanding)}
+    <h1>3. Solution / Details</h1>
+    ${formatContent(solutionDetails)}
 
-  <h1>3. Proposed Solution</h1>
-  ${formatContent(proposedSolution)}
+    ${scopeOfWork && scopeOfWork.trim() ? `
+      <h1>4. Scope of Work</h1>
+      ${formatContent(scopeOfWork)}
+    ` : ''}
 
-  <h1>4. Workflow / Process</h1>
-  ${formatContent(workflow)}
+    ${deliverables && deliverables.trim() ? `
+      <h1>5. Deliverables</h1>
+      ${formatContent(deliverables)}
+    ` : ''}
 
-  <div class="page-break"></div>
-  <h1>5. Timeline &amp; Milestones</h1>
-  <table>
-    <thead><tr><th>Phase</th><th>Duration</th><th>Deliverables</th></tr></thead>
-    <tbody>${timelineRows}</tbody>
-  </table>
+    ${isMeaningfulTimeline(timeline) ? `
+      <div class="page-break"></div>
+      <h1>6. Timeline</h1>
+      <table>
+        <thead><tr><th>Phase</th><th>Duration</th><th>Deliverables</th></tr></thead>
+        <tbody>${timelineRows}</tbody>
+      </table>
+    ` : ''}
 
-  <h1>6. Tech Stack</h1>
-  <table>
-    <thead><tr><th>Category</th><th>Technologies</th><th>Purpose</th></tr></thead>
-    <tbody>${techRows}</tbody>
-  </table>
+    ${isMeaningfulPricing(pricingEstimate) ? `
+      <h1>7. Pricing</h1>
+      ${formatContent(pricingEstimate)}
+    ` : ''}
 
-  <h1>7. Communication Plan</h1>
-  ${formatContent(communicationPlan)}
+    ${assumptions && assumptions.trim() ? `
+      <h1>8. Assumptions</h1>
+      ${formatContent(assumptions)}
+    ` : ''}
 
-  <h1>8. Pricing Estimate</h1>
-  ${formatContent(pricingEstimate)}
+    <div class="page-break"></div>
+    <h1>9. Conclusion / Next Steps</h1>
+    ${formatContent([conclusion, nextSteps].filter(Boolean).join('\n\n'))}
+  ` : `
+    <h1>1. Client Overview</h1>
+    ${formatContent(clientOverview)}
 
-  <div class="page-break"></div>
-  <h1>9. Conclusion</h1>
-  ${formatContent(conclusion)}
+    <h1>2. Understanding of Requirements</h1>
+    ${formatContent(requirementsUnderstanding)}
+
+    <h1>3. Proposed Solution</h1>
+    ${formatContent(proposedSolution)}
+
+    <h1>4. Workflow / Process</h1>
+    ${formatContent(workflow)}
+
+    <div class="page-break"></div>
+    <h1>5. Timeline &amp; Milestones</h1>
+    <table>
+      <thead><tr><th>Phase</th><th>Duration</th><th>Deliverables</th></tr></thead>
+      <tbody>${timelineRows}</tbody>
+    </table>
+
+    <h1>6. Tech Stack</h1>
+    <table>
+      <thead><tr><th>Category</th><th>Technologies</th><th>Purpose</th></tr></thead>
+      <tbody>${techRows}</tbody>
+    </table>
+
+    <h1>7. Communication Plan</h1>
+    ${formatContent(communicationPlan)}
+
+    <h1>8. Pricing Estimate</h1>
+    ${formatContent(pricingEstimate)}
+
+    <div class="page-break"></div>
+    <h1>9. Conclusion</h1>
+    ${formatContent(conclusion)}
+  `}
 </body>
 </html>`;
   }

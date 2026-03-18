@@ -20,18 +20,32 @@ const documentStore = new Map();
 async function handleUpload(req, res, next) {
   try {
     const docId = generateId();
-    const { clientName, projectName, additionalNotes, text } = req.body;
+    const { clientName, projectName, additionalNotes, text, documentType, apiData } = req.body;
 
     if (!clientName || !projectName) {
       return res.status(400).json({
         success: false,
         error: 'clientName and projectName are required fields.',
       });
-    } `+ `
+    }
 
     let inputText = text || '';
     let fileCategory = 'text';
     let originalFilename = null;
+    let parsedApiData = null;
+
+    if (typeof apiData === 'string' && apiData.trim()) {
+      try {
+        parsedApiData = JSON.parse(apiData);
+      } catch (e) {
+        return res.status(400).json({
+          success: false,
+          error: 'apiData must be valid JSON when provided.',
+        });
+      }
+    } else if (apiData && typeof apiData === 'object') {
+      parsedApiData = apiData;
+    }
 
     // If a file was uploaded, process it
     if (req.file) {
@@ -66,6 +80,7 @@ async function handleUpload(req, res, next) {
       id: docId,
       clientName: clientName.trim(),
       projectName: projectName.trim(),
+      documentType: (typeof documentType === 'string' && documentType.trim()) ? documentType.trim() : 'pre-sales',
       additionalNotes: additionalNotes || '',
       inputText,
       fileCategory,
@@ -73,6 +88,7 @@ async function handleUpload(req, res, next) {
       filePath: req.file ? req.file.path : null,
       status: fileCategory === 'text' ? 'ready' : 'uploaded',
       createdAt: new Date().toISOString(),
+      apiData: parsedApiData,
       aiContent: null,
       docxPath: null,
       pdfPath: null,

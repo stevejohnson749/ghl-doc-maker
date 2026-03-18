@@ -14,6 +14,7 @@ export default function ProgressSteps({ currentStep, status, error }) {
 
   const getStepState = (stepObj) => {
     if (status === 'error' && stepObj.id === currentStep) return 'error';
+    if (status === 'complete' && stepObj.id === currentStep) return 'completed';
     if (stepObj.id < currentStep) return 'completed';
     if (stepObj.id === currentStep) return 'current';
     return 'pending';

@@ -9,11 +9,27 @@ const pdfParse = require('pdf-parse');
 const logger = require('../utils/logger');
 
 const KB_DIR = path.join(__dirname, '../../knowledge-base');
+const SUPPORTED_DOCUMENT_TYPES = ['pre-sales', 'technical-approach'];
 
 class KnowledgeBaseService {
   constructor() {
     this.documents = [];
     this.isLoaded = false;
+  }
+
+  _isDocumentTypeFolderName(name) {
+    return SUPPORTED_DOCUMENT_TYPES.includes(String(name || '').trim().toLowerCase());
+  }
+
+  _safeReadPdfFilesFromDir(dirPath) {
+    if (!fs.existsSync(dirPath)) return [];
+    try {
+      return fs.readdirSync(dirPath)
+        .filter(f => f.toLowerCase().endsWith('.pdf'))
+        .map(f => path.join(dirPath, f));
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -27,32 +43,50 @@ class KnowledgeBaseService {
       return;
     }
 
-    const files = fs.readdirSync(KB_DIR).filter(f => f.toLowerCase().endsWith('.pdf'));
+    // Support both:
+    // - /knowledge-base/*.pdf (legacy)
+    // - /knowledge-base/pre-sales/*.pdf
+    // - /knowledge-base/technical-approach/*.pdf
+    const rootPdfPaths = this._safeReadPdfFilesFromDir(KB_DIR);
+    const subdirs = fs.readdirSync(KB_DIR, { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => d.name)
+      .filter(name => this._isDocumentTypeFolderName(name));
 
-    if (files.length === 0) {
+    const typedPdfPaths = subdirs.flatMap((folderName) => {
+      const folderPath = path.join(KB_DIR, folderName);
+      return this._safeReadPdfFilesFromDir(folderPath);
+    });
+
+    const allPdfPaths = [...rootPdfPaths, ...typedPdfPaths];
+
+    if (allPdfPaths.length === 0) {
       logger.warn('No PDF files found in knowledge-base directory.');
       this.isLoaded = true;
       return;
     }
 
-    for (const file of files) {
+    for (const filePath of allPdfPaths) {
       try {
-        const filePath = path.join(KB_DIR, file);
         const dataBuffer = fs.readFileSync(filePath);
         const data = await pdfParse(dataBuffer);
         const cleanedText = this._cleanText(data.text);
         const sections = this._extractSections(cleanedText);
+        const relative = path.relative(KB_DIR, filePath);
+        const topFolder = relative.split(path.sep)[0] || '';
+        const documentType = this._isDocumentTypeFolderName(topFolder) ? topFolder : 'default';
 
         this.documents.push({
-          filename: file,
+          filename: path.basename(filePath),
+          documentType,
           text: cleanedText,
           sections,
           pageCount: data.numpages,
         });
 
-        logger.info(`  ✓ Loaded: ${file} (${data.numpages} pages, ${sections.length} sections)`);
+        logger.info(`  ✓ Loaded: ${relative} (${data.numpages} pages, ${sections.length} sections)`);
       } catch (error) {
-        logger.error(`  ✗ Failed to load ${file}: ${error.message}`);
+        logger.error(`  ✗ Failed to load ${filePath}: ${error.message}`);
       }
     }
 
@@ -108,15 +142,19 @@ class KnowledgeBaseService {
    * Get content relevant to the given keywords (content filtering)
    * Avoids sending full PDFs to AI — only relevant paragraphs.
    */
-  getRelevantContent(input) {
+  getRelevantContent(input, documentType = 'default') {
     if (!this.isLoaded || this.documents.length === 0) {
       return '';
     }
 
+    const normalizedType = String(documentType || 'default').trim().toLowerCase();
+    const typedDocs = this.documents.filter(d => d.documentType === normalizedType);
+    const candidateDocs = typedDocs.length > 0 ? typedDocs : this.documents.filter(d => d.documentType === 'default');
+
     const keywords = input.toLowerCase().split(/[\s,;.!?]+/).filter(w => w.length > 2);
     const scored = [];
 
-    for (const doc of this.documents) {
+    for (const doc of candidateDocs) {
       const paragraphs = doc.text.split('\n\n');
       for (const para of paragraphs) {
         if (para.trim().length < 20) continue;
@@ -147,8 +185,10 @@ class KnowledgeBaseService {
   /**
    * Get total loaded document count
    */
-  getDocumentCount() {
-    return this.documents.length;
+  getDocumentCount(documentType) {
+    if (!documentType) return this.documents.length;
+    const normalizedType = String(documentType).trim().toLowerCase();
+    return this.documents.filter(d => d.documentType === normalizedType).length;
   }
 }
 

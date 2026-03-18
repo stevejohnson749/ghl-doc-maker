@@ -7,6 +7,7 @@ import { cn } from '@/utils/cn';
 export default function FileUploader({ onStartProcess, isProcessing }) {
   const [clientName, setClientName] = useState('');
   const [projectName, setProjectName] = useState('');
+  const [documentType, setDocumentType] = useState('pre-sales');
   const [textInput, setTextInput] = useState('');
   const [file, setFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
@@ -55,8 +56,8 @@ export default function FileUploader({ onStartProcess, isProcessing }) {
       return;
     }
     
-    if (selectedFile.size > 100 * 1024 * 1024) {
-      setError('File size must be less than 100MB.');
+    if (selectedFile.size > 500 * 1024 * 1024) {
+      setError('File size must be less than 500MB.');
       return;
     }
     
@@ -82,7 +83,7 @@ export default function FileUploader({ onStartProcess, isProcessing }) {
       return;
     }
     
-    onStartProcess({ clientName, projectName, textInput, file });
+    onStartProcess({ clientName, projectName, documentType, textInput, file });
   };
 
   const getFileIcon = (type) => {
@@ -104,7 +105,7 @@ export default function FileUploader({ onStartProcess, isProcessing }) {
       )}
       
       <div className="mb-8 text-center">
-        <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-300">New PreSales Document</h2>
+        <h2 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-300">New Document</h2>
         <p className="text-slate-400 mt-2 text-sm">Upload raw client requirements via text, audio, or video.</p>
       </div>
 
@@ -138,6 +139,19 @@ export default function FileUploader({ onStartProcess, isProcessing }) {
             disabled={isProcessing}
           />
         </div>
+      </div>
+
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-slate-300 mb-2">Document Type <span className="text-red-400">*</span></label>
+        <select
+          className="w-full bg-slate-900/50 border border-slate-700/50 rounded-xl px-4 py-3 text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+          value={documentType}
+          onChange={(e) => setDocumentType(e.target.value)}
+          disabled={isProcessing}
+        >
+          <option value="pre-sales">Pre Sales Document</option>
+          <option value="technical-approach">Technical approach document</option>
+        </select>
       </div>
 
       <div className="mb-6">
@@ -188,7 +202,7 @@ export default function FileUploader({ onStartProcess, isProcessing }) {
                 <UploadCloud className="h-8 w-8 text-blue-400" />
               </div>
               <p className="text-slate-300 font-medium">Drag & drop your file here</p>
-              <p className="text-slate-500 text-sm max-w-xs mx-auto">Supports PDF, MP3, WAV, MP4 less than 100MB</p>
+              <p className="text-slate-500 text-sm max-w-xs mx-auto">Supports PDF, MP3, WAV, MP4 less than 500MB</p>
               <button 
                 type="button"
                 onClick={() => fileInputRef.current?.click()}

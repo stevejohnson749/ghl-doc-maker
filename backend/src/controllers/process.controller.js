@@ -59,6 +59,8 @@ async function handleProcess(req, res, next) {
           clientName: doc.clientName,
           projectName: doc.projectName,
           additionalNotes: doc.additionalNotes,
+          documentType: doc.documentType,
+          apiData: doc.apiData,
         });
 
         doc.status = 'processed';
@@ -66,7 +68,8 @@ async function handleProcess(req, res, next) {
       } catch (aiError) {
         doc.status = 'error';
         logger.error('AI generation failed:', aiError.message);
-        return res.status(500).json({
+        const statusCode = aiError.code === 'VALIDATION_ERROR' ? 400 : 500;
+        return res.status(statusCode).json({
           success: false,
           error: `AI document generation failed: ${aiError.message}`,
         });
