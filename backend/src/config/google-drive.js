@@ -75,8 +75,6 @@ function initializeDriveClient() {
     }
 
     if (auth) {
-      console.log('auth', auth);
-
       driveClient = google.drive({ version: 'v3', auth });
     } else {
       logger.warn('Google Drive not configured — uploads will be skipped');

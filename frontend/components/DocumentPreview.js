@@ -5,7 +5,6 @@ import api from '@/utils/api';
 
 export default function DocumentPreview({ documentData, setStatus, onDocumentUpdated }) {
   const { id, clientName, projectName, status, fileCategory, createdAt, driveLinks, downloads } = documentData;
-  console.log('driveLinks', driveLinks);
 
   const isComplete = status === 'complete';
   const isGenerated = status === 'generated' || status === 'uploading-drive' || status === 'complete';
@@ -100,7 +99,7 @@ export default function DocumentPreview({ documentData, setStatus, onDocumentUpd
           </div>
 
           <div className="w-full md:w-80 flex-shrink-0 bg-slate-900/80 rounded-2xl p-6 border border-slate-700/50 text-center flex flex-col items-center justify-center min-h-[300px]">
-            <div className="p-2 w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mb-4 border border-slate-700 shadow-inner">
+            <div className=" w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mb-4 border border-slate-700 shadow-inner">
               <svg
                 id="Layer_1"
                 xmlns="http://www.w3.org/2000/svg"

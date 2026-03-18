@@ -14,7 +14,6 @@ export default function Home() {
 
   const fetchDocument = async (documentId) => {
     const res = await api.get(`/documents/${documentId}`);
-    console.log('res', res);
 
     setDocumentData(res.data.data);
   };
