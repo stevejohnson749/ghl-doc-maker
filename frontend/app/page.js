@@ -14,6 +14,8 @@ export default function Home() {
 
   const fetchDocument = async (documentId) => {
     const res = await api.get(`/documents/${documentId}`);
+    console.log('res', res);
+
     setDocumentData(res.data.data);
   };
 
@@ -36,7 +38,7 @@ export default function Home() {
 
       const docId = uploadRes.data.data.documentId;
       await fetchDocument(docId);
-      
+
       // Update state for UI before moving to next step
       setCurrentStep(2);
       setStatus('transcribing');
@@ -44,7 +46,7 @@ export default function Home() {
       // 2. Process (Transcription & AI)
       const processRes = await api.post('/process', { documentId: docId });
       await fetchDocument(docId);
-      
+
       setCurrentStep(4);
       setStatus('generating-docs');
 
@@ -79,7 +81,7 @@ export default function Home() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-140px)] py-12 space-y-8 animate-in fade-in zoom-in duration-700">
-      
+
       {/* Title / Hero */}
       {!documentData && status === 'idle' && (
         <div className="text-center max-w-2xl mb-8">
@@ -95,21 +97,21 @@ export default function Home() {
       {/* Main Content Area */}
       <div className="w-full">
         {status !== 'idle' && (
-          <ProgressSteps 
-            currentStep={currentStep} 
-            status={status} 
-            error={error} 
+          <ProgressSteps
+            currentStep={currentStep}
+            status={status}
+            error={error}
           />
         )}
 
         {status === 'idle' ? (
           <FileUploader onStartProcess={startPipeline} isProcessing={status !== 'idle'} />
         ) : documentData?.status === 'generated' || documentData?.status === 'complete' || documentData?.status === 'uploading-drive' || (status === 'error' && currentStep > 3 && documentData?.status === 'generated') ? (
-          <DocumentPreview 
-            documentData={documentData} 
+          <DocumentPreview
+            documentData={documentData}
             setStatus={(newStatus) => {
-               setStatus(newStatus);
-               if(newStatus === 'complete') setCurrentStep(6);
+              setStatus(newStatus);
+              if (newStatus === 'complete') setCurrentStep(6);
             }}
             onDocumentUpdated={setDocumentData}
           />
